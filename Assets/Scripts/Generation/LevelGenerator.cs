@@ -71,6 +71,7 @@ public class LevelGenerator : MonoBehaviour
         }
 
         BuildTemplateMap();
+        PlanChunks();
 
         SpawnSafeStart();
 
@@ -97,6 +98,7 @@ public class LevelGenerator : MonoBehaviour
         foreach (var go in _spawned) if (go != null) DestroyImmediate(go);
         _spawned.Clear();
 
+        PlanChunks();
         SpawnSafeStart();
         EnsureChunksUpTo(player != null ? player.position.x + spawnAhead : spawnAhead);
     }
@@ -167,7 +169,12 @@ public class LevelGenerator : MonoBehaviour
                 SpawnGroundSegment(originX + g.startX, g.length);
         }
 
-        if (chunk.obstacles != null)
+        if (_validObstacles != null && _validObstacles.TryGetValue(chunk, out var planned))
+        {
+            foreach (var o in planned)
+                SpawnTemplate(o.kind, originX + o.localX);
+        }
+        else if (chunk.obstacles != null)
         {
             foreach (var o in chunk.obstacles)
             {
@@ -175,6 +182,14 @@ public class LevelGenerator : MonoBehaviour
                     SpawnTemplate(o.kind, originX + o.localX);
             }
         }
+    }
+
+    // Plano pre-calculado em paralelo (ver ChunkPlanner).
+    private Dictionary<ChunkData, List<ChunkObstacle>> _validObstacles;
+
+    private void PlanChunks()
+    {
+        _validObstacles = chunkLibrary != null ? ChunkPlanner.BuildValidObstacles(chunkLibrary.chunks) : null;
     }
 
     private bool IsOnGround(ChunkData chunk, float x)
